@@ -130,3 +130,6 @@ dist
 .pnp.*
 
 /data
+# heavy 3D assets: put them here, deploy with dist, keep out of git
+/public/data/ksplats
+/public/data/objs

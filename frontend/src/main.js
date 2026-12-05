@@ -14,6 +14,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { assetUrl, siteUrl, withAssetUrls } from './assets.js';
+import { applyCameraView, frameSplats, getCameraView } from './framing.js';
 
 import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d';
 
@@ -24,7 +26,8 @@ import { GUI } from 'dat.gui';
 const loader = new GLTFLoader();
 // const renderer = new Three.WebGLRenderer();
 let canvas = document.querySelector('.webgl_canvas');
-let renderer = new Three.WebGLRenderer({ canvas: canvas, antialias: true });
+// No MSAA: splats are soft already, and multisampling multiplies their pixel cost
+let renderer = new Three.WebGLRenderer({ canvas: canvas, antialias: false });
 const scene = new Three.Scene();
 const camera = new Three.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 
@@ -92,6 +95,7 @@ let viewer = new GaussianSplats3D.DropInViewer({
 });
 window.viewer = viewer
 window.scene = scene
+Object.assign(window, { camera, controls: mouse_controls }) // console handles for tuning scenes
     // const sceneName = get_url_param('name');
 let sceneName = "";
 scene.add(viewer);
@@ -382,8 +386,8 @@ function displayObjectInfo(selectedObject) {
     canvas.style.pointerEvents = "none"
     objectInfo.style.pointerEvents = "auto"
     editInfoButton.style.display = "inline-block";
-    userDataTitle.innerHTML = `<h2>${selectedObject.userData["title"]}</h2>`
-    userDataContent.innerHTML = `<p>${selectedObject.userData["content"]}</p>`
+    userDataTitle.replaceChildren(Object.assign(document.createElement("h2"), { textContent: selectedObject.userData["title"] ?? "" }))
+    userDataContent.replaceChildren(Object.assign(document.createElement("p"), { textContent: selectedObject.userData["content"] ?? "" }))
     userDataTitle.style.display = "inline-block";
     userDataContent.style.display = "inline-block";
 
@@ -738,7 +742,7 @@ function deleteSelectedSplat(splatRef) {
 
 function reloadSplats() {
     if (addedSplats.length > 0) {
-        viewer.addSplatScenes(addedSplats).then(() => {
+        viewer.addSplatScenes(withAssetUrls(addedSplats)).then(() => {
             for (let index = 0; index < addedSplats.length; index++) {
                 let splatScene = viewer.getSplatScene(index);
                 splatScene.uuid = index;
@@ -832,7 +836,7 @@ function handleLoadModel(event) {
 
     loader.load(
         // resource URL
-        filePath,
+        assetUrl(filePath),
         // called when the resource is loaded
         function(gltf) {
             let infoDisplay = !objName.startsWith('_');
@@ -912,59 +916,40 @@ function saveScene() {
     let dataToSend = {
         objects: ObjsToSave,
         ksplats: addedSplats,
-        cameraPaths: positions
+        cameraPaths: positions,
+        // The viewer opens the scene from exactly this view
+        camera: getCameraView(camera, mouse_controls)
     };
 
-    console.log("Sending data to save:", dataToSend);
-
-    fetch(`http://localhost:3000/postFile?filename=${sceneName}.conf`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-            body: JSON.stringify(dataToSend)
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            return response.json();
-        })
-        .then(data => {
-            console.log('JSON data saved successfully:', data);
-        })
-        .catch(error => {
-            console.error('There was a problem saving the JSON data:', error);
-        });
-
-    // Capture ss and send to backend
-    captureFrameAndSendToBackend();
-
+    // The dev server writes these into public/data (see vite.config.js); commit them to publish
+    saveToProject('scene', JSON.stringify(dataToSend));
+    captureThumbnail();
 }
 
 
-function captureFrameAndSendToBackend() {
+function saveToProject(kind, body) {
+    fetch(`/__save?kind=${kind}&name=${encodeURIComponent(sceneName)}`, { method: 'POST', body })
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            console.log(`Saved ${kind} for ${sceneName}`);
+        })
+        .catch(error => console.error(`Could not save ${kind}:`, error));
+}
+
+
+function captureThumbnail() {
     // Ensure the renderer is set to the desired size
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.render(scene, camera);
 
-    renderer.domElement.toBlob(blob => {
-        const formData = new FormData();
-        formData.append('image', blob, `${sceneName}.png`);
-
-        fetch('http://localhost:3000/save-image', {
-                method: 'POST',
-                body: formData, // No headers required, as FormData sets the 'Content-Type' automatically
-            })
-            .then(response => {
-                if (response.ok) {
-                    console.log('Image sent to the backend successfully.');
-                } else {
-                    console.error('Failed to send the image to the backend.');
-                }
-            })
-            .catch(error => {
-                console.error('Error sending the image to the backend:', error);
-            });
-    }, 'image/png'); // Or 'image/jpeg' for JPEG format
+    // Fit inside 450x300, like the homepage card
+    const src = renderer.domElement;
+    const scale = Math.min(1, 450 / src.width, 300 / src.height);
+    const thumb = document.createElement('canvas');
+    thumb.width = Math.round(src.width * scale);
+    thumb.height = Math.round(src.height * scale);
+    thumb.getContext('2d').drawImage(src, 0, 0, thumb.width, thumb.height);
+    thumb.toBlob(blob => saveToProject('thumb', blob), 'image/png');
 }
 
 
@@ -978,7 +963,7 @@ function loadScene() {
         scene.remove(scene.children.pop());
     }
 
-    fetch(`http://localhost:3000/readFile?filename=${sceneName}.conf`).then(response => {
+    fetch(siteUrl(`/data/scenes/${sceneName}.conf`)).then(response => {
             if (!response.ok) {
                 return response.json().then(res => { throw new Error(res.message) });
             }
@@ -989,7 +974,7 @@ function loadScene() {
             addedSplats = data.ksplats
             if (data.ksplats.length > 0) {
 
-                viewer.addSplatScenes(data.ksplats).then(() => {
+                viewer.addSplatScenes(withAssetUrls(data.ksplats)).then(() => {
                     for (let index = 0; index < data.ksplats.length; index++) {
                         let splatScene = viewer.getSplatScene(index);
                         splatScene.uuid =
@@ -997,6 +982,8 @@ function loadScene() {
                     }
                     console.log("ASDASD splats are", addedSplats)
                     UpdateSplatUIList();
+                    if (data.camera) applyCameraView(data.camera, camera, mouse_controls);
+                    else frameSplats(viewer, camera, mouse_controls);
                 })
             } else {
                 console.log("no splats found in save file");
@@ -1015,7 +1002,7 @@ function loadScene() {
             data.objects.forEach(obj => {
                 loader.load(
                     // resource URL
-                    obj.path,
+                    assetUrl(obj.path),
                     // called when the resource is loaded
                     function(gltf) {
                         // // I don't think these are necessary

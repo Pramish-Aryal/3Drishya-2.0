@@ -3,18 +3,34 @@
 
 <head>
 	<meta charset="utf-8">
-	<title>Editor</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>3Drishya viewer</title>
 	<link rel="stylesheet" type="text/css" href="/src/viewerstyle.css">
 	<script type="module" src="viewer.js"></script>
 </head>
 
 <body>
-	<!-- <button type="button" id="saveSceneButton">Save Scene</button>
-		<button type="button" id="loadSceneButton">Load Scene</button> -->
-	<div id="viewer-control">
-		<h1>Viewer</h1>
-		<button id="gotoEditorButton">Go to Editor</button>
+	<div id="viewer-control" class="panel">
+		<a href="../" class="back">← Scenes</a>
+		<span id="scene-title"></span>
+		<button id="gotoEditorButton" hidden>Edit</button>
 	</div>
+	<details id="controls-help" class="panel" open>
+		<summary>Controls</summary>
+		<ul>
+			<li><kbd>Drag</kbd> look around</li>
+			<li><kbd>Double-click</kbd> focus on a spot</li>
+			<li><kbd>Scroll</kbd> move toward the cursor</li>
+			<li><kbd>W A S D</kbd> / arrows walk, <kbd>Q</kbd> <kbd>E</kbd> down / up</li>
+			<li><kbd>Shift</kbd> move faster</li>
+			<li><kbd>Right-drag</kbd> slide sideways</li>
+		</ul>
+	</details>
+	<label id="open-splat" hidden>
+		Open your own splat (.ksplat, .splat, .ply)
+		<input type="file" id="splatFileInput" accept=".ksplat,.splat,.ply">
+		<small>It stays on your device. Nothing is uploaded.</small>
+	</label>
 	<div id="object-info">
 		<div id="close-button"><img src="../images/editor/cancel.png" width="30px" height="30px"></div>
 		<!-- <div id="canvas-model"> -->

@@ -41,8 +41,13 @@ function saveAndNavigate() {
 
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Load files from /queryFiles endpoint
-    fetch('http://localhost:3000/queryFiles')
+    // Editing is local only: drop the "Create a new Scene" card on the live site
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+        document.getElementById('newSceneCard').remove();
+        document.getElementById('saveNameOption').remove();
+    }
+
+    fetch('data/scenes/index.json')
         .then(response => {
             if (!response.ok) {
                 throw new Error(`HTTP error! Status: ${response.status}`);
@@ -55,15 +60,16 @@ document.addEventListener('DOMContentLoaded', function() {
             const scenes = document.getElementById('scenes');
             const dotsContainer = document.getElementById('dotsContainer');
 
-            const dotSpan = document.createElement('span');
-            dotSpan.className = 'dot';
-            dotSpan.onclick = function() {
-                currentSlide(1);
-            };
-            dotsContainer.appendChild(dotSpan);
+            // One dot per existing slide (the "new scene" card, when present)
+            for (let i = 1; i <= scenes.getElementsByClassName('Scene').length; i++) {
+                const dotSpan = document.createElement('span');
+                dotSpan.className = 'dot';
+                dotSpan.onclick = () => currentSlide(i);
+                dotsContainer.appendChild(dotSpan);
+            }
 
             // Add a new scene and dot for each file
-            data.files.forEach((fileName, index) => {
+            data.files.forEach((fileName) => {
                 const sceneName = fileName.replace('.conf', '')
                 const sceneDiv = document.createElement('div');
                 sceneDiv.className = 'Scene';
@@ -76,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 sceneInfoDiv.textContent = sceneName; // Displaying without the file extension
 
                 const img = document.createElement('img');
-                img.src = `http://localhost:3000/scene-image/${sceneName}`;
+                img.src = `data/splashImages/${sceneName}.png`;
                 img.onerror = function() {
 
                     // Fallback image if the specific scene image doesn't exist or failed to load
@@ -93,10 +99,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 // Add a new dot for each file
                 const dotSpan = document.createElement('span');
+                const slide = dotsContainer.children.length + 1;
                 dotSpan.className = 'dot';
-                dotSpan.onclick = function() {
-                    currentSlide(index + 1);
-                };
+                dotSpan.onclick = () => currentSlide(slide);
                 dotsContainer.appendChild(dotSpan);
             });
             showSlides(slideIndex);

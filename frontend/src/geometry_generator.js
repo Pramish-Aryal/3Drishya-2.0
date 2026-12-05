@@ -1,7 +1,6 @@
 import * as Three from 'three';
 import {Vector3} from 'three/src/math/Vector3.js';
 
-import * as fs from "fs";
 
 // import * as Math from 'three/src/math';
 

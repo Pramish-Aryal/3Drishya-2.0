@@ -7,13 +7,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d';
 
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { assetUrl, siteUrl, withAssetUrls } from './assets.js';
+import { applyCameraView, frameSplats } from './framing.js';
 
 
 
 const loader = new GLTFLoader();
 
 let canvas = document.querySelector('#viewer-canvas');
-let renderer = new Three.WebGLRenderer({ canvas: canvas, antialias: true });
+// No MSAA: splats are soft already, and multisampling multiplies their pixel cost
+let renderer = new Three.WebGLRenderer({ canvas: canvas, antialias: false });
 
 const scene = new Three.Scene();
 const camera = new Three.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -81,6 +84,21 @@ const mouse_controls = new OrbitControls(camera, renderer.domElement);
 mouse_controls.enableDamping = true;
 mouse_controls.enablePan = true;
 mouse_controls.enableZoom = true;
+// Smoother, less twitchy feel; scroll heads toward whatever is under the cursor
+mouse_controls.dampingFactor = 0.08;
+mouse_controls.rotateSpeed = 0.5;
+mouse_controls.zoomSpeed = 0.8;
+mouse_controls.zoomToCursor = true;
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Handles for tuning scenes from the browser console during development
+if (import.meta.env.DEV) Object.assign(window, { camera, controls: mouse_controls, splatViewer: viewer, renderer });
 
 function get_url_param(key) {
     const queryString = window.location.search;
@@ -93,7 +111,9 @@ function gotoeditor(sceneName) {
 }
 
 const gotoEditorButton = document.getElementById('gotoEditorButton');
-if (gotoEditorButton) {
+// The editor only exists under `npm run dev`
+if (gotoEditorButton && import.meta.env.DEV) {
+    gotoEditorButton.hidden = false;
     gotoEditorButton.addEventListener('click', function () {
         gotoeditor(sceneName);
     });
@@ -184,8 +204,8 @@ function displayObjectInfo(selectedObject) {
     // You can customize this part based on your object structure
     canvas.style.pointerEvents = "none"
     objectInfo.style.pointerEvents = "auto"
-    userDataTitle.innerHTML = `<h2>${selectedObject.userData["title"]}</h2>`
-    userDataContent.innerHTML = `<p>${selectedObject.userData["content"]}</p>`
+    userDataTitle.replaceChildren(Object.assign(document.createElement("h2"), { textContent: selectedObject.userData["title"] ?? "" }))
+    userDataContent.replaceChildren(Object.assign(document.createElement("p"), { textContent: selectedObject.userData["content"] ?? "" }))
     userDataTitle.style.display = "inline-block";
     userDataContent.style.display = "inline-block";
 
@@ -261,18 +281,79 @@ function loadSplinePoints(new_positions) {
 
 ////////// SPLINES END ////////////////
 
-let keyboard = [];
-addEventListener('keyup', (event) => { keyboard[event.key] = false; })
-addEventListener('keydown', (event) => { keyboard[event.key] = true; });
+// Keyed by physical key (event.code), so Shift/Caps Lock don't change which key counts as held
+let keyboard = {};
+addEventListener('keyup', (event) => { keyboard[event.code] = false; })
+addEventListener('keydown', (event) => { keyboard[event.code] = true; });
+// A key released while the tab is unfocused never fires keyup; don't keep walking
+addEventListener('blur', () => { keyboard = {}; });
 
-window.kb = keyboard;
+////////// MOVEMENT //////////////
+// Drag orbits around a focus point, double-click a surface to focus on it, scroll moves
+// toward the cursor, WASD/arrows walk, Q/E go down/up, Shift moves faster.
+// Speeds scale with the scene's start view distance, so tiny objects and big courtyards feel alike.
+let sceneScale = 5;
+function setSceneScale() {
+    sceneScale = Math.max(0.1, camera.position.distanceTo(mouse_controls.target));
+}
+
+const forward = new Three.Vector3(), right = new Three.Vector3(), step = new Three.Vector3();
+function walk(dt) {
+    const axis = (plus, minus) => (plus.some(k => keyboard[k]) ? 1 : 0) - (minus.some(k => keyboard[k]) ? 1 : 0);
+    const f = axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']);
+    const r = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
+    const u = axis(['KeyE'], ['KeyQ']);
+    if (!f && !r && !u) return;
+
+    // Walk on the horizontal plane, like a person, rather than flying where the camera points
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
+    right.crossVectors(forward, camera.up);
+    const speed = sceneScale * 0.3 * ((keyboard.ShiftLeft || keyboard.ShiftRight) ? 3 : 1);
+    step.set(0, 0, 0).addScaledVector(forward, f).addScaledVector(right, r).addScaledVector(camera.up, u)
+        .normalize().multiplyScalar(speed * dt);
+    camera.position.add(step);
+    mouse_controls.target.add(step);
+}
+
+// Scrolling in stalls at the orbit target; push the target ahead so you can keep moving forward
+renderer.domElement.addEventListener('wheel', event => {
+    if (event.deltaY >= 0) return;
+    const toTarget = mouse_controls.target.clone().sub(camera.position);
+    if (toTarget.length() < sceneScale * 0.3) mouse_controls.target.add(toTarget.normalize().multiplyScalar(sceneScale * 0.3));
+}, { passive: true });
+
+// Double-click a surface: glide the focus point there, so dragging orbits around it
+let focusFrom = null, focusTo = null, focusStart = 0;
+renderer.domElement.addEventListener('dblclick', event => {
+    const inner = viewer.viewer;
+    if (!inner.splatMesh) return;
+    const hits = [];
+    inner.raycaster.setFromCameraAndScreenPosition(camera, new Three.Vector2(event.offsetX, event.offsetY),
+        new Three.Vector2(renderer.domElement.clientWidth, renderer.domElement.clientHeight));
+    inner.raycaster.intersectSplatMesh(inner.splatMesh, hits);
+    if (!hits.length) return;
+    focusFrom = mouse_controls.target.clone();
+    focusTo = hits[0].origin.clone();
+    focusStart = performance.now();
+});
+function glideFocus() {
+    if (!focusTo) return;
+    const t = Math.min(1, (performance.now() - focusStart) / 400);
+    mouse_controls.target.lerpVectors(focusFrom, focusTo, t * (2 - t)); // ease-out
+    if (t === 1) focusTo = null;
+}
+////////// MOVEMENT END //////////////
 
 function render_scene() {
     if (!renderObjectModel) {
-        // update the picking ray with the camera and mouse position
-        raycaster.setFromCamera(mouse, camera);
-        // calculate objects intersecting the picking ray
-        let intersects = raycaster.intersectObjects(scene.children, true); // Use true to check descendants
+        // Hover labels only matter when the scene has 3D models; skip the per-frame raycast otherwise
+        let intersects = [];
+        if (addedObjs.length) {
+            raycaster.setFromCamera(mouse, camera);
+            intersects = raycaster.intersectObjects(scene.children, true); // Use true to check descendants
+        }
         // console.log(intersects)
         if (intersects.length > 0) {
             for (let i = 0; i < intersects.length; i++) {
@@ -304,14 +385,13 @@ function render_scene() {
 let tAlongSpline = 0;
 let camPos = new Three.Vector3();
 
-function move_camera_along_spline() {
-    let dt = clock.getDelta();
+function move_camera_along_spline(dt) {
     let curveSpeed = 0.1;
 
-    if (keyboard['w']) {
+    if (keyboard.KeyW) {
         tAlongSpline += curveSpeed * dt;
     }
-    if (keyboard['s']) {
+    if (keyboard.KeyS) {
         tAlongSpline -= curveSpeed * dt;
     }
 
@@ -324,22 +404,70 @@ function move_camera_along_spline() {
     camera.position.copy(camPos);
 }
 
+// Splats are limited by pixel fill, not splat count, so trade resolution for frame rate:
+// drop it when below 30 fps, raise it again above 50. Measured once a second.
+let frames = 0, lastFpsCheck = performance.now(), pixelRatio = 1;
+function adaptResolution() {
+    frames++;
+    const now = performance.now();
+    if (now - lastFpsCheck < 1000) return;
+    const fps = frames * 1000 / (now - lastFpsCheck);
+    frames = 0;
+    lastFpsCheck = now;
+    const next = fps < 30 ? Math.max(0.5, pixelRatio - 0.125) : fps > 50 ? Math.min(1, pixelRatio + 0.125) : pixelRatio;
+    if (next !== pixelRatio) renderer.setPixelRatio(pixelRatio = next);
+}
+
 function update() {
     requestAnimationFrame(update);
-    mouse_controls.update();
+    // Read every frame so a long idle gap doesn't become one huge step; capped for tab switches
+    const dt = Math.min(clock.getDelta(), 0.1);
+    // Scenes with a saved camera path drive the camera along it with W/S; others walk freely
     if (spline && positions.length > 0)
-        move_camera_along_spline();
+        move_camera_along_spline(dt);
+    else
+        walk(dt);
+    glideFocus();
+    mouse_controls.update();
     render_scene();
+    adaptResolution();
 }
 
 
 function main() {
     sceneName = get_url_param('scene');
-    loadScene(sceneName + ".conf");
+    document.getElementById('scene-title').textContent = sceneName || 'Your own splat';
+    if (sceneName) document.title = `${sceneName} · 3Drishya`;
+    // The controls card stays until the visitor starts moving, then folds away (still clickable)
+    renderer.domElement.addEventListener('pointerdown', () => { document.getElementById('controls-help').open = false; }, { once: true });
+    if (sceneName) loadScene();
+    else document.getElementById('open-splat').hidden = false;
     renderer.setSize(window.innerWidth, window.innerHeight);
     // objectSceneInit();
     update();
 }
+
+const splatFormats = {
+    ksplat: GaussianSplats3D.SceneFormat.KSplat,
+    splat: GaussianSplats3D.SceneFormat.Splat,
+    ply: GaussianSplats3D.SceneFormat.Ply,
+};
+
+// A visitor's own splat is read straight from disk through a blob URL; nothing is uploaded.
+// Blob URLs have no extension, so the format has to be passed explicitly.
+document.getElementById('splatFileInput').addEventListener('change', event => {
+    const file = event.target.files[0];
+    const format = file && splatFormats[file.name.split('.').pop().toLowerCase()];
+    if (format === undefined) return;
+
+    document.getElementById('open-splat').hidden = true;
+    // Same defaults the editor uses for a new splat: most trainers export y-down, so flip on X.
+    viewer.addSplatScene(URL.createObjectURL(file), {
+        format,
+        splatAlphaRemovalThreshold: 5,
+        rotation: new Three.Quaternion().setFromAxisAngle(new Three.Vector3(1, 0, 0), Math.PI).toArray(),
+    }).then(() => { frameSplats(viewer, camera, mouse_controls); setSceneScale(); });
+});
 
 document.addEventListener('DOMContentLoaded', main());
 
@@ -351,7 +479,7 @@ function loadScene() {
     while (scene.children.length > popLength) {
         scene.remove(scene.children.pop());
     }
-    fetch(`http://localhost:3000/readFile?filename=${sceneName}.conf`).then(response => {
+    fetch(siteUrl(`/data/scenes/${sceneName}.conf`)).then(response => {
         if (!response.ok) {
             return response.json().then(res => { throw new Error(res.message) });
         }
@@ -361,7 +489,11 @@ function loadScene() {
             console.log(data);
             let tempArr = []
             console.log(data.ksplats)
-            viewer.addSplatScenes(data.ksplats)
+            viewer.addSplatScenes(withAssetUrls(data.ksplats)).then(() => {
+                if (data.camera) applyCameraView(data.camera, camera, mouse_controls);
+                else frameSplats(viewer, camera, mouse_controls);
+                setSceneScale();
+            });
 
             var receivedObjs = data.objects //converted to added objs in next bit of code
             addedSplats = data.ksplats
@@ -376,7 +508,7 @@ function loadScene() {
             data.objects.forEach(obj => {
                 loader.load(
                     // resource URL
-                    obj.path,
+                    assetUrl(obj.path),
                     // called when the resource is loaded
                     function (gltf) {
                         gltf.scene.userData['draggable'] = true;
