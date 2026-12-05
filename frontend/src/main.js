@@ -887,6 +887,12 @@ document.getElementById('loadSceneButton').addEventListener("click", loadScene);
 function saveScene() {
     // this basically has all the scene and object info, we'll split them in the backend for now I suppose
 
+    // Saving before the splats finish loading would store the default camera and a blank thumbnail
+    if ((viewer.viewer.splatMesh?.scenes?.length ?? 0) < addedSplats.length) {
+        console.error('Not saved: the splats are still loading. Try again once the scene appears.');
+        return;
+    }
+
     for (let index = 0; index < addedSplats.length; ++index) {
         let splatScene = viewer.getSplatScene(index);
         addedSplats[index].position = splatScene.position.toArray();

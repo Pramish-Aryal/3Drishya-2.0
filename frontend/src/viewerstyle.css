@@ -187,3 +187,61 @@ background: var(--surface-2);
 }
 
 #open-splat .error { color: #ffb4a8; }
+
+/* ---------- Touch & small screens ---------- */
+
+/* The canvas owns all gestures (no page scroll, pull-to-refresh or double-tap zoom) */
+#viewer-canvas { touch-action: none; }
+
+/* Show the controls list that matches the device's main pointer */
+.controls-touch { display: none; }
+@media (pointer: coarse) {
+    .controls-mouse { display: none; }
+    .controls-touch { display: block; }
+}
+
+/* Walk pad: only on touch screens, bottom right, clear of the iPhone home bar */
+#walk-pad { display: none; }
+@media (pointer: coarse) {
+    #walk-pad {
+        position: absolute;
+        right: calc(16px + env(safe-area-inset-right));
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 50;
+        display: grid;
+        grid-template: ". f ." 52px "l . r" 52px ". b ." 52px / 52px 52px 52px;
+        gap: 4px;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+#walk-pad button {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: rgba(14, 13, 12, 0.6);
+    backdrop-filter: blur(6px);
+    color: var(--text);
+    touch-action: none;
+}
+#walk-pad button:active { background: var(--brass); color: var(--on-brass); }
+#walk-pad [data-key="KeyW"] { grid-area: f; }
+#walk-pad [data-key="KeyA"] { grid-area: l; }
+#walk-pad [data-key="KeyD"] { grid-area: r; }
+#walk-pad [data-key="KeyS"] { grid-area: b; }
+#walk-pad svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Keep overlays clear of notches and the home bar */
+#viewer-control { top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); }
+#controls-help { bottom: calc(16px + env(safe-area-inset-bottom)); left: calc(16px + env(safe-area-inset-left)); }
+
+@media (max-width: 600px) {
+    /* Top bar spans the screen; a long scene name truncates instead of wrapping */
+    #viewer-control { right: calc(16px + env(safe-area-inset-right)); gap: 10px; padding: 8px 12px; }
+    #scene-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #viewer-control button { flex: none; }
+    #controls-help { max-width: calc(100vw - 32px - 176px); } /* leave room for the walk pad */
+    #open-splat:not([hidden]) { width: calc(100vw - 32px); }
+}

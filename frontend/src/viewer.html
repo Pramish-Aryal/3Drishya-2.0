@@ -3,7 +3,8 @@
 
 <head>
 	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#0e0d0c">
 	<title>3Drishya viewer</title>
 	<link rel="stylesheet" type="text/css" href="/src/viewerstyle.css">
 	<script type="module" src="viewer.js"></script>
@@ -19,7 +20,8 @@
 	</div>
 	<details id="controls-help" class="panel" open>
 		<summary>Controls</summary>
-		<ul>
+		<!-- Which list shows depends on the primary pointer (see viewerstyle.css) -->
+		<ul class="controls-mouse">
 			<li><kbd>Drag</kbd> look around</li>
 			<li><kbd>Double-click</kbd> focus on a spot</li>
 			<li><kbd>Scroll</kbd> move toward the cursor</li>
@@ -27,7 +29,21 @@
 			<li><kbd>Shift</kbd> move faster</li>
 			<li><kbd>Right-drag</kbd> slide sideways</li>
 		</ul>
+		<ul class="controls-touch">
+			<li><kbd>Drag</kbd> look around</li>
+			<li><kbd>Pinch</kbd> move closer / back</li>
+			<li><kbd>Two fingers</kbd> slide sideways</li>
+			<li><kbd>Double-tap</kbd> focus on a spot</li>
+			<li><kbd>Arrows</kbd> walk (bottom right)</li>
+		</ul>
 	</details>
+	<!-- Walk pad for touch screens; drives the same walking code as WASD -->
+	<div id="walk-pad" aria-label="Walk">
+		<button data-key="KeyW" aria-label="Walk forward"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
+		<button data-key="KeyA" aria-label="Step left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
+		<button data-key="KeyD" aria-label="Step right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+		<button data-key="KeyS" aria-label="Walk back"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></button>
+	</div>
 	<label id="open-splat" hidden>
 		Open your own splat (.ksplat, .splat, .ply)
 		<!-- No accept= filter: iOS greys out unknown extensions like .ksplat; the type is checked in JS -->

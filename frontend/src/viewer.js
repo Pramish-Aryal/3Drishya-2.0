@@ -333,28 +333,94 @@ function walk(dt) {
     if (focusTo) { focusFrom.add(step); focusTo.add(step); }
 }
 
-// Scrolling in stalls at the orbit target; push the target ahead so you can keep moving forward
-renderer.domElement.addEventListener('wheel', event => {
-    if (event.deltaY >= 0) return;
+// Scrolling or pinching in stalls at the orbit target; once the camera gets that close, push the
+// target ahead so you can keep moving forward. Runs every frame, so it covers wheel and touch alike.
+function keepTargetAhead() {
     const toTarget = mouse_controls.target.clone().sub(camera.position);
-    if (toTarget.length() < sceneScale * 0.3) mouse_controls.target.add(toTarget.normalize().multiplyScalar(sceneScale * 0.3));
-}, { passive: true });
+    if (toTarget.length() < sceneScale * 0.15) mouse_controls.target.add(toTarget.normalize().multiplyScalar(sceneScale * 0.3));
+}
 
-// Double-click a surface: glide the focus point there, so dragging orbits around it
+// Double-click (or double-tap) a surface: glide the focus point there, so dragging orbits around it
 let focusFrom = null, focusTo = null, focusStart = 0;
-renderer.domElement.addEventListener('dblclick', event => {
-    const inner = viewer.viewer;
-    // The splat tree only exists once a scene has loaded; raycasting before that throws
-    if (!inner.splatMesh?.getSplatTree()) return;
-    const hits = [];
-    inner.raycaster.setFromCameraAndScreenPosition(camera, new Three.Vector2(event.offsetX, event.offsetY),
-        new Three.Vector2(renderer.domElement.clientWidth, renderer.domElement.clientHeight));
-    inner.raycaster.intersectSplatMesh(inner.splatMesh, hits);
-    if (!hits.length) return;
+
+// Our own picker: the library's raycaster misses everything in static-scene mode (0.2.3 bug).
+// Samples up to ~300k splat centers (cached on first use, in world space) and picks the
+// nearest one lying within ~0.6 degrees of the click ray.
+// ponytail: sampled, so tiny details can be skipped; raise PICK_SAMPLES if focus feels imprecise
+const PICK_SAMPLES = 300000;
+let pickCenters = null, pickCount = 0;
+function nearestSplatOnRay(ray) {
+    const mesh = viewer.viewer.splatMesh;
+    const total = mesh?.getSplatCount?.() ?? 0;
+    if (!total) return null;
+    if (!pickCenters || pickCount !== total) {
+        const step = Math.max(1, Math.ceil(total / PICK_SAMPLES));
+        pickCenters = new Float32Array(Math.ceil(total / step) * 3);
+        const c = new Three.Vector3();
+        for (let i = 0, j = 0; i < total; i += step, j += 3) {
+            mesh.getSplatCenter(i, c, true);
+            pickCenters[j] = c.x; pickCenters[j + 1] = c.y; pickCenters[j + 2] = c.z;
+        }
+        pickCount = total;
+    }
+    const { origin: o, direction: d } = ray;
+    let bestT = Infinity, best = null;
+    for (let j = 0; j < pickCenters.length; j += 3) {
+        const vx = pickCenters[j] - o.x, vy = pickCenters[j + 1] - o.y, vz = pickCenters[j + 2] - o.z;
+        const t = vx * d.x + vy * d.y + vz * d.z;
+        if (t <= 0 || t >= bestT) continue;
+        const px = vx - t * d.x, py = vy - t * d.y, pz = vz - t * d.z;
+        if (px * px + py * py + pz * pz < (t * 0.01) ** 2) { bestT = t; best = j; }
+    }
+    return best === null ? null : new Three.Vector3(pickCenters[best], pickCenters[best + 1], pickCenters[best + 2]);
+}
+
+const picker = new Three.Raycaster();
+function focusAt(x, y) {
+    const ndc = new Three.Vector2((x / renderer.domElement.clientWidth) * 2 - 1, -(y / renderer.domElement.clientHeight) * 2 + 1);
+    picker.setFromCamera(ndc, camera);
+    const hit = nearestSplatOnRay(picker.ray);
+    if (!hit) return;
     focusFrom = mouse_controls.target.clone();
-    focusTo = hits[0].origin.clone();
+    focusTo = hit;
     focusStart = performance.now();
+}
+renderer.domElement.addEventListener('dblclick', event => focusAt(event.offsetX, event.offsetY));
+
+// iOS Safari never fires dblclick on a canvas, so detect a double-tap by hand: two short,
+// still taps within 300 ms and 30 px of each other
+let tapStart = null, lastTap = null;
+renderer.domElement.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') tapStart = { x: event.offsetX, y: event.offsetY, t: performance.now() };
 });
+renderer.domElement.addEventListener('pointerup', event => {
+    if (event.pointerType !== 'touch' || !tapStart) return;
+    const now = performance.now();
+    const still = Math.hypot(event.offsetX - tapStart.x, event.offsetY - tapStart.y) < 10 && now - tapStart.t < 250;
+    tapStart = null;
+    if (!still) return;
+    if (lastTap && now - lastTap.t < 300 && Math.hypot(event.offsetX - lastTap.x, event.offsetY - lastTap.y) < 30) {
+        focusAt(event.offsetX, event.offsetY);
+        lastTap = null;
+    } else {
+        lastTap = { x: event.offsetX, y: event.offsetY, t: now };
+    }
+});
+
+// On-screen walk pad (touch screens): holding a button holds the matching WASD key
+for (const button of document.querySelectorAll('#walk-pad button')) {
+    const key = button.dataset.key;
+    const release = () => { keyboard[key] = false; };
+    button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        try { button.setPointerCapture(event.pointerId); } catch { /* not a live pointer */ }
+        keyboard[key] = true;
+    });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+    button.addEventListener('contextmenu', event => event.preventDefault()); // long-press menu
+}
 function glideFocus() {
     if (!focusTo) return;
     const t = Math.min(1, (performance.now() - focusStart) / 400);
@@ -445,6 +511,7 @@ function update() {
     else
         walk(dt);
     glideFocus();
+    keepTargetAhead();
     mouse_controls.update();
     render_scene();
     adaptResolution();
@@ -457,6 +524,8 @@ function main() {
     if (sceneName) document.title = `${sceneName} · 3Drishya`;
     // The controls card stays until the visitor starts moving, then folds away (still clickable)
     renderer.domElement.addEventListener('pointerdown', () => { document.getElementById('controls-help').open = false; }, { once: true });
+    // On phones the card would cover the view; start it folded (one tap opens it)
+    if (matchMedia('(max-width: 600px)').matches) document.getElementById('controls-help').open = false;
     if (sceneName) loadScene();
     else document.getElementById('open-splat').hidden = false;
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -554,7 +623,7 @@ function loadScene() {
             let tempArr = []
             console.log(data.ksplats)
             viewer.addSplatScenes(withAssetUrls(data.ksplats)).then(() => {
-                if (data.camera) applyCameraView(data.camera, camera, mouse_controls);
+                if (data.camera) applyCameraView(data.camera, camera, mouse_controls, true);
                 else frameSplats(viewer, camera, mouse_controls);
                 setSceneScale();
             });

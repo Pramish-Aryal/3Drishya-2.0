@@ -57,6 +57,7 @@ h1, h2 {
 
 .site-nav a {
     color: var(--muted);
+    white-space: nowrap;
     text-decoration: none;
     font-weight: 600;
     font-size: 0.95rem;
@@ -90,6 +91,10 @@ h1, h2 {
 
 .button-secondary { background: transparent; color: var(--text); border-color: var(--line-strong); }
 .button-secondary:hover { background: var(--surface-2); color: var(--text); }
+
+/* Third, quieter action: text with an arrow, no outline */
+.button-link { background: transparent; color: var(--brass); padding-inline: 8px; }
+.button-link:hover { color: var(--brass-strong); }
 
 .arrow {
     width: 16px;
@@ -379,7 +384,7 @@ h1, h2 {
 }
 
 @media (max-width: 520px) {
-    .site-nav a[href="#scenes"] { display: none; }
+    .site-nav a[href$="#scenes"] { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

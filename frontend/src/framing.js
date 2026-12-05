@@ -1,9 +1,16 @@
 import { Vector3 } from 'three';
 
 // Saved view from a scene file: { position: [x,y,z], target: [x,y,z] }
-export function applyCameraView(view, camera, controls) {
+export function applyCameraView(view, camera, controls, fitPortrait = false) {
     camera.position.fromArray(view.position);
     controls.target.fromArray(view.target);
+    // Saved views are framed on wide screens; a tall phone screen sees far less side to side,
+    // so step back from the target. (The editor passes false so it saves views unchanged.)
+    // ponytail: (1/aspect)^0.6 is a feel-based compromise between cropping and distance
+    if (fitPortrait && camera.aspect < 1) {
+        const offset = camera.position.clone().sub(controls.target).multiplyScalar(Math.pow(1 / camera.aspect, 0.6));
+        camera.position.copy(controls.target).add(offset);
+    }
     controls.update();
 }
 
