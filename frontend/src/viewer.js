@@ -69,10 +69,14 @@ let raycaster = new Three.Raycaster();
 canvas.addEventListener('mousemove', onDocumentMouseMove, false);
 canvas.addEventListener('click', onDocumentMouseClick, false)
 
+// Curated scenes never move, so let the library optimize for a static scene; only a visitor's
+// own file needs dynamic mode (the Flip button rotates it).
+// gpuAcceleratedSort off: its per-frame GPU distance pass is the bottleneck on integrated and
+// mobile GPUs (measured: Civil Bench 5 -> 25 fps, Pimbahal Exhibition 24 -> 46 fps).
 let viewer = new GaussianSplats3D.DropInViewer({
-    'gpuAcceleratedSort': true,
     'sharedMemoryForWorkers': false,
-    'dynamicScene': true
+    'gpuAcceleratedSort': false,
+    'dynamicScene': !new URLSearchParams(location.search).get('scene'),
 });
 
 scene.add(viewer)

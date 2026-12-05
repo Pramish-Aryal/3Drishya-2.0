@@ -89,7 +89,7 @@ let splatsToAdd = []
 let addedObjs = [] // path array of objects
 
 let viewer = new GaussianSplats3D.DropInViewer({
-    'gpuAcceleratedSort': true,
+    'gpuAcceleratedSort': false, // see viewer.js: CPU sort is much faster on integrated GPUs
     'sharedMemoryForWorkers': false,
     'dynamicScene': true
 });
