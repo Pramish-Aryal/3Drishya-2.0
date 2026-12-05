@@ -69,7 +69,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Add a new scene and dot for each file
-            data.files.forEach((fileName) => {
+            let recommendedSlide = 1;
+            data.files.forEach((fileName, index) => {
                 const sceneName = fileName.replace('.conf', '')
                 const sceneDiv = document.createElement('div');
                 sceneDiv.className = 'Scene';
@@ -79,7 +80,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 const sceneInfoDiv = document.createElement('div');
                 sceneInfoDiv.className = 'sceneInfo';
-                sceneInfoDiv.textContent = sceneName; // Displaying without the file extension
+                // The first listed scene is the recommended one; the carousel opens on it
+                sceneInfoDiv.textContent = index === 0 ? `${sceneName} · Recommended` : sceneName;
 
                 const img = document.createElement('img');
                 img.src = `data/splashImages/${sceneName}.png`;
@@ -100,11 +102,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Add a new dot for each file
                 const dotSpan = document.createElement('span');
                 const slide = dotsContainer.children.length + 1;
+                if (index === 0) recommendedSlide = slide;
                 dotSpan.className = 'dot';
                 dotSpan.onclick = () => currentSlide(slide);
                 dotsContainer.appendChild(dotSpan);
             });
-            showSlides(slideIndex);
+            showSlides(slideIndex = recommendedSlide);
         })
         .catch(error => {
             console.error('Error:', error);

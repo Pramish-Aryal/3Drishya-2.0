@@ -35,12 +35,14 @@ It's a static site with no backend. Visitors pick one of the provided scenes, or
 |---|---|
 | Banglamukhi Shrine | `masked banglamukhi small cam.ksplat` |
 | Banglamukhi Main | `iphone 14 bangla main.ksplat` |
-| Pimbahal Back | `pimbahal back iphone14.ksplat` |
-| Pimbahal Two | `pimbahal two.ksplat` |
+| Pimbahal Exhibition (recommended) | both cleaned Pimbahal splats, side by side |
+| Pimbahal Back | `pimbahal-back-cleaned.ksplat` (cleaned, converted from .ply) |
+| Pimbahal Two | `pimbahal-two-cleaned.ksplat` (cleaned, converted from .ply) |
 | Civil Bench | `bench_up_down_30k_compressed.ksplat` |
 | Bowl | `bowl.ksplat` |
 
-These are the compressed but **uncleaned** captures, because the cleaned versions weren't recovered.
+The two Pimbahal splats are cleaned (just the monument); the rest are compressed but **uncleaned** captures.
+Convert a trained `.ply` with `node scripts/ply-to-ksplat.mjs in.ply out.ksplat` (from `frontend/`).
 Expect floaters at the edges; each scene opens from a viewpoint near where the photos were taken.
 Older scenes (`demo`, `banglamukhi combined`, `pimbahal parking`) are kept in `scenes/` but not
 listed, because they need the cleaned splats and the 3D models.
