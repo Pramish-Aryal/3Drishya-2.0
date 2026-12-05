@@ -43,6 +43,11 @@ It's a static site with no backend. Visitors pick one of the provided scenes, or
 
 The two Pimbahal splats are cleaned (just the monument); the rest are compressed but **uncleaned** captures.
 Convert a trained `.ply` with `node scripts/ply-to-ksplat.mjs in.ply out.ksplat` (from `frontend/`).
+
+Phones and tablets load lighter copies of the big splats (`mobilePath` in each scene file; 0.5–0.8M
+splats instead of up to 4.3M, ranked by opacity so faint floaters go first). Make one with
+`node scripts/decimate-ksplat.mjs in.ksplat in.mobile.ksplat 800000`. Add `?phone` to a viewer URL
+to preview them on a desktop.
 Expect floaters at the edges; each scene opens from a viewpoint near where the photos were taken.
 Older scenes (`demo`, `banglamukhi combined`, `pimbahal parking`) are kept in `scenes/` but not
 listed, because they need the cleaned splats and the 3D models.

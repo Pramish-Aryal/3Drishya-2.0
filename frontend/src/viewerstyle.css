@@ -165,6 +165,7 @@ background: var(--surface-2);
     border-radius: 60px;
 }
 #open-splat:not([hidden]) {
+    box-sizing: border-box; /* the phone width rule below includes padding */
     position: absolute;
     top: 50%;
     left: 50%;

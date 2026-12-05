@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d';
 
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { assetUrl, siteUrl, withAssetUrls } from './assets.js';
+import { assetUrl, isPhone, siteUrl, withAssetUrls } from './assets.js';
 import { applyCameraView, frameSplats } from './framing.js';
 
 
@@ -391,11 +391,12 @@ renderer.domElement.addEventListener('dblclick', event => focusAt(event.offsetX,
 // still taps within 300 ms and 30 px of each other
 let tapStart = null, lastTap = null;
 renderer.domElement.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch') tapStart = { x: event.offsetX, y: event.offsetY, t: performance.now() };
+    if (event.pointerType === 'touch') tapStart = { x: event.offsetX, y: event.offsetY, t: event.timeStamp };
 });
 renderer.domElement.addEventListener('pointerup', event => {
     if (event.pointerType !== 'touch' || !tapStart) return;
-    const now = performance.now();
+    // Event timestamps, not handler run time: a busy phone can run handlers late
+    const now = event.timeStamp;
     const still = Math.hypot(event.offsetX - tapStart.x, event.offsetY - tapStart.y) < 10 && now - tapStart.t < 250;
     tapStart = null;
     if (!still) return;
@@ -489,7 +490,10 @@ function move_camera_along_spline(dt) {
 
 // Splats are limited by pixel fill, not splat count, so trade resolution for frame rate:
 // drop it when below 30 fps, raise it again above 50. Measured once a second.
-let frames = 0, lastFpsCheck = performance.now(), pixelRatio = 1;
+// Phones start lower and may go lower: their GPUs fill far fewer pixels per frame
+const MIN_PIXEL_RATIO = isPhone ? 0.4 : 0.5;
+let frames = 0, lastFpsCheck = performance.now(), pixelRatio = isPhone ? 0.75 : 1;
+renderer.setPixelRatio(pixelRatio);
 function adaptResolution() {
     frames++;
     const now = performance.now();
@@ -497,7 +501,7 @@ function adaptResolution() {
     const fps = frames * 1000 / (now - lastFpsCheck);
     frames = 0;
     lastFpsCheck = now;
-    const next = fps < 30 ? Math.max(0.5, pixelRatio - 0.125) : fps > 50 ? Math.min(1, pixelRatio + 0.125) : pixelRatio;
+    const next = fps < 30 ? Math.max(MIN_PIXEL_RATIO, pixelRatio - 0.125) : fps > 50 ? Math.min(1, pixelRatio + 0.125) : pixelRatio;
     if (next !== pixelRatio) renderer.setPixelRatio(pixelRatio = next);
 }
 
