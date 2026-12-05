@@ -58,7 +58,7 @@ frontend/
   public/data/scenes/      <name>.conf scene files + index.json (homepage list)
   public/data/splashImages/<name>.png thumbnails
   public/data/ksplats/     splat files for local dev (gitignored)
-vercel.json                build settings for Vercel
+frontend/vercel.json       Vercel headers (project Root Directory: frontend)
 ```
 
 The splat files are hosted separately, on GitHub Pages from
@@ -86,7 +86,8 @@ kspalts-dump repo.
 
 ## Deploy
 
-On Vercel, import this repo; `vercel.json` already sets the build. Every push to `main` redeploys.
+On Vercel, import this repo with **Root Directory = `frontend`** (Vercel suggests it; the Vite preset does the rest).
+Every push to the deployed branch redeploys.
 The splats load from GitHub Pages, so Vercel only serves a few MB per visit.
 
 ## Team
