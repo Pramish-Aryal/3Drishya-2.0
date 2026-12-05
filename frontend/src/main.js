@@ -942,14 +942,14 @@ function captureThumbnail() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.render(scene, camera);
 
-    // Fit inside 450x300, like the homepage card
+    // Fit inside 960x540: sharp on the homepage hero, small as WebP
     const src = renderer.domElement;
-    const scale = Math.min(1, 450 / src.width, 300 / src.height);
+    const scale = Math.min(1, 960 / src.width, 540 / src.height);
     const thumb = document.createElement('canvas');
     thumb.width = Math.round(src.width * scale);
     thumb.height = Math.round(src.height * scale);
     thumb.getContext('2d').drawImage(src, 0, 0, thumb.width, thumb.height);
-    thumb.toBlob(blob => saveToProject('thumb', blob), 'image/png');
+    thumb.toBlob(blob => saveToProject('thumb', blob), 'image/webp', 0.85);
 }
 
 

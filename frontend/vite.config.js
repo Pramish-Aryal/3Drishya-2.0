@@ -3,7 +3,8 @@ import path from 'node:path';
 
 const scenesDir = 'public/data/scenes';
 const thumbsDir = 'public/data/splashImages';
-const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+// Thumbnails are WebP: a RIFF container with WEBP at byte 8
+const isWebp = body => body.subarray(0, 4).toString() === 'RIFF' && body.subarray(8, 12).toString() === 'WEBP';
 
 // Dev only (`npm run dev`): lets the editor save scenes and thumbnails straight into
 // public/data. It is never part of the build, so the live site stays fully static.
@@ -36,8 +37,8 @@ const saveScenes = {
                             index.files.push(`${name}.conf`);
                             fs.writeFileSync(indexPath, JSON.stringify(index));
                         }
-                    } else if (kind === 'thumb' && body.subarray(0, 4).equals(PNG_MAGIC)) {
-                        fs.writeFileSync(path.join(thumbsDir, `${name}.png`), body);
+                    } else if (kind === 'thumb' && isWebp(body)) {
+                        fs.writeFileSync(path.join(thumbsDir, `${name}.webp`), body);
                     } else {
                         throw new Error(`bad ${kind} upload`);
                     }

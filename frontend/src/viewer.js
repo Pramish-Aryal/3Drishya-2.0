@@ -107,7 +107,7 @@ function get_url_param(key) {
 }
 
 function gotoeditor(sceneName) {
-    window.location.href = `editor.html?scene=${sceneName}`;
+    window.location.href = `editor.html?scene=${encodeURIComponent(sceneName)}`;
 }
 
 const gotoEditorButton = document.getElementById('gotoEditorButton');
@@ -283,8 +283,16 @@ function loadSplinePoints(new_positions) {
 
 // Keyed by physical key (event.code), so Shift/Caps Lock don't change which key counts as held
 let keyboard = {};
-addEventListener('keyup', (event) => { keyboard[event.code] = false; })
-addEventListener('keydown', (event) => { keyboard[event.code] = true; });
+addEventListener('keyup', (event) => {
+    keyboard[event.code] = false;
+    // macOS sends no keyup for keys released while Cmd is held (Cmd+D, Cmd+A...); reset all
+    if (event.key === 'Meta') keyboard = {};
+});
+addEventListener('keydown', (event) => {
+    // Shortcuts like Ctrl+D or Cmd+A belong to the browser, not to walking
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    keyboard[event.code] = true;
+});
 // A key released while the tab is unfocused never fires keyup; don't keep walking
 addEventListener('blur', () => { keyboard = {}; });
 
@@ -308,6 +316,8 @@ function walk(dt) {
     // Walk on the horizontal plane, like a person, rather than flying where the camera points
     camera.getWorldDirection(forward);
     forward.y = 0;
+    // Looking straight down/up leaves no horizontal direction; use the screen's "up" instead
+    if (forward.lengthSq() < 1e-6) forward.set(0, 1, 0).applyQuaternion(camera.quaternion).setY(0);
     forward.normalize();
     right.crossVectors(forward, camera.up);
     const speed = sceneScale * 0.3 * ((keyboard.ShiftLeft || keyboard.ShiftRight) ? 3 : 1);
@@ -315,6 +325,8 @@ function walk(dt) {
         .normalize().multiplyScalar(speed * dt);
     camera.position.add(step);
     mouse_controls.target.add(step);
+    // Keep a running double-click glide in step, or it would pull the target back
+    if (focusTo) { focusFrom.add(step); focusTo.add(step); }
 }
 
 // Scrolling in stalls at the orbit target; push the target ahead so you can keep moving forward
@@ -328,7 +340,8 @@ renderer.domElement.addEventListener('wheel', event => {
 let focusFrom = null, focusTo = null, focusStart = 0;
 renderer.domElement.addEventListener('dblclick', event => {
     const inner = viewer.viewer;
-    if (!inner.splatMesh) return;
+    // The splat tree only exists once a scene has loaded; raycasting before that throws
+    if (!inner.splatMesh?.getSplatTree()) return;
     const hits = [];
     inner.raycaster.setFromCameraAndScreenPosition(camera, new Three.Vector2(event.offsetX, event.offsetY),
         new Three.Vector2(renderer.domElement.clientWidth, renderer.domElement.clientHeight));
@@ -455,19 +468,68 @@ const splatFormats = {
 
 // A visitor's own splat is read straight from disk through a blob URL; nothing is uploaded.
 // Blob URLs have no extension, so the format has to be passed explicitly.
-document.getElementById('splatFileInput').addEventListener('change', event => {
-    const file = event.target.files[0];
-    const format = file && splatFormats[file.name.split('.').pop().toLowerCase()];
-    if (format === undefined) return;
+const openSplat = document.getElementById('open-splat');
+const openSplatError = document.getElementById('open-splat-error');
+const flipButton = document.getElementById('flipButton');
+const openAnotherButton = document.getElementById('openAnotherButton');
+let ownSplatLoaded = false;
 
-    document.getElementById('open-splat').hidden = true;
-    // Same defaults the editor uses for a new splat: most trainers export y-down, so flip on X.
-    viewer.addSplatScene(URL.createObjectURL(file), {
+function showOpenSplatError(message) {
+    openSplat.hidden = false;
+    openSplatError.textContent = message;
+    openSplatError.hidden = false;
+}
+
+function loadOwnSplat(file) {
+    // The 0.2.3 viewer can't unload a scene, so one file per page; "Open another file" reloads
+    if (ownSplatLoaded || !file) return;
+    const format = splatFormats[file.name.split('.').pop().toLowerCase()];
+    if (format === undefined) {
+        showOpenSplatError(`"${file.name}" isn't a .ksplat, .splat or .ply file.`);
+        return;
+    }
+
+    ownSplatLoaded = true;
+    openSplat.hidden = true;
+    document.getElementById('scene-title').textContent = file.name;
+    const url = URL.createObjectURL(file);
+    // Same default the editor uses for a new splat: most trainers export y-down, so flip on X.
+    // The Flip button undoes it for files that were already exported upright.
+    // Promise.resolve: the library returns its own promise type, which has no .finally
+    Promise.resolve(viewer.addSplatScene(url, {
         format,
         splatAlphaRemovalThreshold: 5,
         rotation: new Three.Quaternion().setFromAxisAngle(new Three.Vector3(1, 0, 0), Math.PI).toArray(),
-    }).then(() => { frameSplats(viewer, camera, mouse_controls); setSceneScale(); });
+    })).then(() => {
+        frameSplats(viewer, camera, mouse_controls);
+        setSceneScale();
+        flipButton.hidden = false;
+        openAnotherButton.hidden = false;
+    }).catch(() => {
+        ownSplatLoaded = false;
+        showOpenSplatError(`Couldn't read "${file.name}". Is it a trained Gaussian splat?`);
+    }).finally(() => URL.revokeObjectURL(url));
+}
+
+document.getElementById('splatFileInput').addEventListener('change', event => loadOwnSplat(event.target.files[0]));
+
+// Drop a file anywhere on the page (only before a splat is open)
+addEventListener('dragover', event => { if (!sceneName && !ownSplatLoaded) event.preventDefault(); });
+addEventListener('drop', event => {
+    if (sceneName || ownSplatLoaded) return;
+    event.preventDefault();
+    loadOwnSplat(event.dataTransfer.files[0]);
 });
+
+flipButton.addEventListener('click', () => {
+    const splat = viewer.getSplatScene(0);
+    splat.quaternion.premultiply(new Three.Quaternion().setFromAxisAngle(new Three.Vector3(1, 0, 0), Math.PI));
+    // Apply the new transform now (the viewer would only do it next frame) so framing sees it
+    viewer.viewer.splatMesh.updateTransforms();
+    frameSplats(viewer, camera, mouse_controls);
+    setSceneScale();
+});
+openAnotherButton.addEventListener('click', () => location.reload());
 
 document.addEventListener('DOMContentLoaded', main());
 
@@ -479,10 +541,8 @@ function loadScene() {
     while (scene.children.length > popLength) {
         scene.remove(scene.children.pop());
     }
-    fetch(siteUrl(`/data/scenes/${sceneName}.conf`)).then(response => {
-        if (!response.ok) {
-            return response.json().then(res => { throw new Error(res.message) });
-        }
+    fetch(siteUrl(`/data/scenes/${encodeURIComponent(sceneName)}.conf`)).then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
     })
         .then(data => {
@@ -545,6 +605,8 @@ function loadScene() {
         })
         .catch(error => {
             console.error('There was a problem with the fetch operation:', error);
+            // Don't leave a blank screen: say so, and offer to open a file instead
+            showOpenSplatError(`The scene "${sceneName}" couldn't be loaded.`);
         });
 
 }

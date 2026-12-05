@@ -13,6 +13,8 @@
 	<div id="viewer-control" class="panel">
 		<a href="../" class="back">← Scenes</a>
 		<span id="scene-title"></span>
+		<button id="flipButton" hidden title="Turn the splat upside down">Flip</button>
+		<button id="openAnotherButton" hidden>Open another file</button>
 		<button id="gotoEditorButton" hidden>Edit</button>
 	</div>
 	<details id="controls-help" class="panel" open>
@@ -28,8 +30,10 @@
 	</details>
 	<label id="open-splat" hidden>
 		Open your own splat (.ksplat, .splat, .ply)
-		<input type="file" id="splatFileInput" accept=".ksplat,.splat,.ply">
-		<small>It stays on your device. Nothing is uploaded.</small>
+		<!-- No accept= filter: iOS greys out unknown extensions like .ksplat; the type is checked in JS -->
+		<input type="file" id="splatFileInput">
+		<small>Or drop the file anywhere on this page. It stays on your device; nothing is uploaded.</small>
+		<small id="open-splat-error" class="error" hidden></small>
 	</label>
 	<div id="object-info">
 		<div id="close-button"><img src="../images/editor/cancel.png" width="30px" height="30px"></div>

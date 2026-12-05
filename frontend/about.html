@@ -4,76 +4,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About 3Drishya</title>
+    <title>The project · 3Drishya</title>
+    <meta name="theme-color" content="#0e0d0c">
+    <link rel="stylesheet" type="text/css" href="style.css" />
     <style>
-        :root {
-            --ink: #1b1f24;
-            --muted: #4a5563;
-            --accent: #1D588F;
-            --rule: #dde3ea;
-            --bg: #f9fafd;
-            --card: #ffffff;
-        }
-
-        * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--ink);
-            font-family: Helvetica, Arial, sans-serif;
-            line-height: 1.6;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 20px 24px;
-            border-bottom: 1px solid var(--rule);
-            background: var(--card);
-        }
-
-        header a { color: var(--accent); text-decoration: none; font-weight: bold; }
-        .brand { font-size: 1.4rem; color: var(--ink); }
-
-        main {
-            max-width: 760px;
-            margin: 0 auto;
-            padding: 40px 16px 64px;
-        }
-
-        h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
-        h2 { font-size: 1.25rem; margin: 40px 0 8px; color: var(--accent); }
+        /* Reading page: one comfortable column on the shared brand */
+        .article { max-width: 72ch; margin: 0 auto; padding: clamp(40px, 7vw, 88px) clamp(16px, 5vw, 32px) 72px; }
+        .article h1 { font-size: clamp(2.1rem, 4.4vw, 3.2rem); line-height: 1.1; margin: 0 0 14px; }
+        .article h2 { font-size: 1.5rem; margin: 56px 0 12px; }
         .lede { color: var(--muted); margin: 0 0 8px; }
-
-        ol, ul { padding-left: 1.3rem; }
-        li { margin: 4px 0; }
-
-        table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.95rem; }
-        th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
-        th { color: var(--muted); font-weight: normal; }
-
-        .note {
-            background: #eef3f8;
-            border: 1px solid var(--rule);
-            border-radius: 8px;
-            padding: 12px 16px;
-            margin: 16px 0;
-        }
-
+        .article p, .article li { color: #ddd5c9; }
+        .article strong { color: var(--text); }
+        .article ol, .article ul { padding-left: 1.3rem; }
+        .article li { margin: 8px 0; }
+        .article code { font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+        table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+        th { color: var(--muted); font-weight: 600; }
+        caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: 0.9rem; padding-top: 8px; }
+        .note { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 24px 0; }
         .refs li { font-size: 0.92rem; color: var(--muted); }
-        footer { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 24px 16px; }
     </style>
 </head>
 
 <body>
-    <header>
-        <a class="brand" href="./">3Drishya</a>
-        <a href="./">← Back to scenes</a>
+    <header class="site-header">
+        <a class="wordmark" href="./"><span>3D</span>rishya</a>
+        <nav class="site-nav" aria-label="Main">
+            <a href="./#scenes">Scenes</a>
+            <a href="about.html" aria-current="page">Project</a>
+            <a class="nav-own" href="src/viewer.html">Open your own</a>
+        </nav>
     </header>
 
-    <main>
+    <main class="article">
         <h1>3D Reconstruction for Virtual Exhibitions</h1>
         <p class="lede">
             A final-year bachelor's project at the Department of Electronics &amp; Computer Engineering,
@@ -118,7 +82,7 @@
         </ul>
 
         <table>
-            <caption class="lede" style="caption-side: bottom; text-align: left;">Frame rate on the Civil Wide scene, from the report.</caption>
+            <caption>Frame rate on the Civil Wide scene, from the report.</caption>
             <thead>
                 <tr><th>Model</th><th>Size</th><th>FPS</th></tr>
             </thead>
@@ -138,10 +102,11 @@
         </ul>
 
         <div class="note">
-            <strong>About this demo site.</strong> The scenes here are the compressed but <em>uncleaned</em> captures,
-            so expect floating artifacts at the edges. They look best from roughly where the photos were taken.
-            This site is a static rebuild of the original project (December 2026). It hosts the viewer only;
-            the editor runs locally.
+            <strong>About this demo site.</strong> The two Pimbahal monuments (and the Pimbahal Exhibition that
+            combines them) use our hand-cleaned splats. The other scenes are compressed but <em>uncleaned</em>
+            captures, so expect floating artifacts at the edges; they look best from roughly where the photos
+            were taken. This site is a static rebuild of the original project (December 2026). It hosts the
+            viewer only; the editor runs locally.
         </div>
 
         <h2>Team</h2>
@@ -174,7 +139,10 @@
         <p class="lede">The project report lists 27 references in full.</p>
     </main>
 
-    <footer>3Drishya · Pulchowk Campus, IOE, TU</footer>
+    <footer class="site-footer">
+        <span>3Drishya · Department of Electronics &amp; Computer Engineering, Pulchowk Campus</span>
+        <a href="./">Back to the scenes</a>
+    </footer>
 </body>
 
 </html>
