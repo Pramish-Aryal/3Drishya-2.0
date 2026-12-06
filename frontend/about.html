@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The project · 3Drishya</title>
+    <meta name="theme-color" content="#0e0d0c">
+    <link rel="stylesheet" type="text/css" href="style.css" />
+    <style>
+        /* Reading page: one comfortable column on the shared brand */
+        .article { max-width: 72ch; margin: 0 auto; padding: clamp(40px, 7vw, 88px) clamp(16px, 5vw, 32px) 72px; }
+        .article h1 { font-size: clamp(2.1rem, 4.4vw, 3.2rem); line-height: 1.1; margin: 0 0 14px; }
+        .article h2 { font-size: 1.5rem; margin: 56px 0 12px; }
+        .lede { color: var(--muted); margin: 0 0 8px; }
+        .article p, .article li { color: #ddd5c9; }
+        .article strong { color: var(--text); }
+        .article ol, .article ul { padding-left: 1.3rem; }
+        .article li { margin: 8px 0; }
+        .article code { font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+        table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+        th { color: var(--muted); font-weight: 600; }
+        caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: 0.9rem; padding-top: 8px; }
+        .note { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 24px 0; }
+        .refs li { font-size: 0.92rem; color: var(--muted); }
+    </style>
+</head>
+
+<body>
+    <header class="site-header">
+        <a class="wordmark" href="./"><span>3D</span>rishya</a>
+        <nav class="site-nav" aria-label="Main">
+            <a href="./#scenes">Scenes</a>
+            <a href="about.html" aria-current="page">Project</a>
+            <a class="nav-own" href="src/viewer.html">Open your own</a>
+        </nav>
+    </header>
+
+    <main class="article">
+        <h1>3D Reconstruction for Virtual Exhibitions</h1>
+        <p class="lede">
+            A final-year bachelor's project at the Department of Electronics &amp; Computer Engineering,
+            Pulchowk Campus, Institute of Engineering, Tribhuvan University (April 2024).
+        </p>
+
+        <h2>What the project is</h2>
+        <p>
+            We photographed real places and objects with ordinary cameras and phones, rebuilt them in 3D
+            with <strong>3D Gaussian Splatting</strong>, and built a small web platform to arrange and view
+            the results in the browser. The idea is a virtual exhibition: visitors explore a captured site,
+            such as a temple courtyard, from anywhere, instead of seeing flat photos.
+        </p>
+
+        <h2>How it works</h2>
+        <ol>
+            <li><strong>Capture.</strong> Overlapping photos (about 70% overlap), taken in loops around the scene with
+                an iPhone XR, iPhone 14, Redmi Note 11 Pro and Sony a7 III / a7 IV. Some datasets were
+                extracted from video with FFmpeg.</li>
+            <li><strong>Camera poses.</strong> COLMAP (Structure-from-Motion) estimates where each photo was taken and
+                produces a sparse point cloud.</li>
+            <li><strong>Training.</strong> A Gaussian is placed on each point and optimized against the photos,
+                using the original 3D Gaussian Splatting method.</li>
+            <li><strong>Cleaning and compression.</strong> Unwanted parts and artifacts were removed by hand in tools
+                such as SuperSplat or Blender, and the <code>.ply</code> output was compressed to
+                <code>.ksplat</code> for the web.</li>
+            <li><strong>Viewing and editing.</strong> A three.js viewer and editor load the splats, place 3D models
+                (glTF) and extra splats in the scene, attach titles and descriptions to objects, and record
+                camera paths for guided tours.</li>
+        </ol>
+
+        <h2>What we found</h2>
+        <ul>
+            <li><strong>Compression</strong> to <code>.ksplat</code> made files roughly 10× smaller (e.g. Stupa Wide
+                959 MB → 90 MB) with little visible difference, though view-dependent lighting is lost.</li>
+            <li><strong>Cleaning</strong> shrank files further (Stupa Wide down to 30 MB, Bowl to 1.1 MB) and raised the
+                frame rate.</li>
+            <li><strong>Masking</strong> people and animals out of the photos (DeepLabv3 trained on ADE20K) took much
+                longer to train and did not change the results much, so most scenes were trained without it.</li>
+            <li>Wide-angle, higher-resolution captures with several loops at different heights gave the best
+                looking results.</li>
+        </ul>
+
+        <table>
+            <caption>Frame rate on the Civil Wide scene, from the report.</caption>
+            <thead>
+                <tr><th>Model</th><th>Size</th><th>FPS</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Original, uncompressed</td><td>731 MB</td><td>59–61</td></tr>
+                <tr><td>Compressed</td><td>46.3 MB</td><td>105–110</td></tr>
+                <tr><td>Compressed and cleaned</td><td>16.5 MB</td><td>120+ (display limit)</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Limitations</h2>
+        <ul>
+            <li>Training is slow: about 45 minutes for 30,000 iterations on 270 images, on an RTX 4090.</li>
+            <li>There's no automatic cleaning, so floating artifacts have to be removed by hand.</li>
+            <li>Captures need steady lighting and no sun glare, which is hard outdoors.</li>
+            <li>Compression drops the view-dependent lighting data, so surfaces look a little flatter.</li>
+        </ul>
+
+        <div class="note">
+            <strong>About this demo site.</strong> The two Pimbahal monuments (and the Pimbahal Exhibition that
+            combines them) use our hand-cleaned splats. The other scenes are compressed but <em>uncleaned</em>
+            captures, so expect floating artifacts at the edges; they look best from roughly where the photos
+            were taken. This site is a static rebuild of the original project (December 2026). It hosts the
+            viewer only; the editor runs locally.
+        </div>
+
+        <h2>Team</h2>
+        <ul>
+            <li>Er. Nisan Shrestha</li>
+            <li>Er. Prabigya Acharya</li>
+            <li>Er. Pramish Aryal</li>
+            <li>Er. Pranab Ratna Gubhaju</li>
+        </ul>
+        <p>
+            Supervised by Assoc. Prof. Dr. Jyoti Tandukar. With thanks to Bishad Koju and Gaurav Jyakhwa for
+            their advice, and to Grishan Pradhan at Alternative Technology for remote access to training hardware.
+        </p>
+
+        <h2>References</h2>
+        <ol class="refs">
+            <li>B. Kerbl, G. Kopanas, T. Leimkühler, G. Drettakis. <em>3D Gaussian Splatting for Real-Time Radiance
+                Field Rendering</em>, 2023.</li>
+            <li>B. Mildenhall et al. <em>NeRF: Representing Scenes as Neural Radiance Fields for View Synthesis</em>, 2020.</li>
+            <li>J. L. Schönberger, J.-M. Frahm. <em>Structure-from-Motion Revisited</em> (COLMAP), CVPR 2016.</li>
+            <li>L.-C. Chen, G. Papandreou, F. Schroff, H. Adam. <em>Rethinking Atrous Convolution for Semantic Image
+                Segmentation</em> (DeepLabv3), 2017.</li>
+            <li>Z. Yu, A. Chen, B. Huang, T. Sattler, A. Geiger. <em>Mip-Splatting: Alias-free 3D Gaussian Splatting</em>, 2023.</li>
+            <li>CyArk, 3D documentation of cultural heritage, <a href="https://www.cyark.org">cyark.org</a>.</li>
+            <li>Software: <a href="https://threejs.org">three.js</a>,
+                <a href="https://github.com/mkkellogg/GaussianSplats3D">GaussianSplats3D</a> (viewer and
+                <code>.ksplat</code> format), <a href="https://colmap.github.io">COLMAP</a>,
+                <a href="https://superspl.at/editor">SuperSplat</a>.</li>
+        </ol>
+        <p class="lede">The project report lists 27 references in full.</p>
+    </main>
+
+    <footer class="site-footer">
+        <span>3Drishya · Department of Electronics &amp; Computer Engineering, Pulchowk Campus</span>
+        <a href="./">Back to the scenes</a>
+    </footer>
+</body>
+
+</html>

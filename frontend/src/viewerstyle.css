@@ -1,15 +1,76 @@
-@font-face { font-family: Inter; src: url('../font/Inter.ttf'); } 
+@import './brand.css';
 
 body,
 html {
     margin: 0;
     overflow-x: hidden;
     overflow-y: hidden;
-    font-family: Inter;
+    font-family: var(--font-body);
+    /* The canvas is dark; keep the page dark too so overlay text stays readable */
+    background: var(--bg);
+    color: var(--text);
+}
+
+/* Floating overlays on top of the 3D view */
+.panel {
+    position: absolute;
+    z-index: 50;
+    background: rgba(14, 13, 12, 0.78);
+    color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    font-size: 14px;
 }
 
 #viewer-control {
-    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+}
+
+#viewer-control .back {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+#viewer-control .back:hover { text-decoration: underline; }
+
+#scene-title { color: var(--muted); }
+
+#viewer-control button {
+    font: 600 13px var(--font-body);
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+}
+
+#viewer-control button:hover { background: var(--surface-2); }
+
+#controls-help {
+    bottom: 16px;
+    left: 16px;
+    padding: 8px 14px;
+    max-width: calc(100vw - 32px);
+}
+
+#controls-help summary { cursor: pointer; font-weight: 600; }
+#controls-help ul { list-style: none; margin: 8px 0 2px; padding: 0; line-height: 1.9; }
+
+kbd {
+    font: inherit;
+    font-size: 12px;
+    padding: 1px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
 }
 
 
@@ -26,7 +87,7 @@ p{
   }
 
 ::-webkit-scrollbar-thumb {
-background: #c9c6c3; 
+background: var(--surface-2);
 }
 
 #object-info {
@@ -39,8 +100,8 @@ background: #c9c6c3;
     padding: 10px;
     border-style: solid;
     border-radius: 10px;
-    border-color: #c9c6c3;
-    background-color: #141414;
+    border-color: var(--line-strong);
+    background-color: var(--surface);
     top: 50%; /* Center vertically */
     left: 50%; /* Center horizontally */
     transform: translate(-50%, -50%); /* Center the element precisely */
@@ -79,7 +140,7 @@ background: #c9c6c3;
     background-color: #2c2c2c;
     border-radius: 10px;
     padding: 10px;
-    color: #c9c6c3;
+    color: var(--muted);
     text-align: justify;
     overflow-y: auto;
     word-wrap: break-word;
@@ -102,4 +163,86 @@ background: #c9c6c3;
     position: relative;
     translate: 0px -50px;
     border-radius: 60px;
+}
+#open-splat:not([hidden]) {
+    box-sizing: border-box; /* the phone width rule below includes padding */
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+}
+
+#open-splat small {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+#open-splat .error { color: #ffb4a8; }
+
+/* ---------- Touch & small screens ---------- */
+
+/* The canvas owns all gestures (no page scroll, pull-to-refresh or double-tap zoom) */
+#viewer-canvas { touch-action: none; }
+
+/* Show the controls list that matches the device's main pointer */
+.controls-touch { display: none; }
+@media (pointer: coarse) {
+    .controls-mouse { display: none; }
+    .controls-touch { display: block; }
+}
+
+/* Walk pad: only on touch screens, bottom right, clear of the iPhone home bar */
+#walk-pad { display: none; }
+@media (pointer: coarse) {
+    #walk-pad {
+        position: absolute;
+        right: calc(16px + env(safe-area-inset-right));
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 50;
+        display: grid;
+        grid-template: ". f ." 52px "l . r" 52px ". b ." 52px / 52px 52px 52px;
+        gap: 4px;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+#walk-pad button {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: rgba(14, 13, 12, 0.6);
+    backdrop-filter: blur(6px);
+    color: var(--text);
+    touch-action: none;
+}
+#walk-pad button:active { background: var(--brass); color: var(--on-brass); }
+#walk-pad [data-key="KeyW"] { grid-area: f; }
+#walk-pad [data-key="KeyA"] { grid-area: l; }
+#walk-pad [data-key="KeyD"] { grid-area: r; }
+#walk-pad [data-key="KeyS"] { grid-area: b; }
+#walk-pad svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Keep overlays clear of notches and the home bar */
+#viewer-control { top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); }
+#controls-help { bottom: calc(16px + env(safe-area-inset-bottom)); left: calc(16px + env(safe-area-inset-left)); }
+
+@media (max-width: 600px) {
+    /* Top bar spans the screen; a long scene name truncates instead of wrapping */
+    #viewer-control { right: calc(16px + env(safe-area-inset-right)); gap: 10px; padding: 8px 12px; }
+    #scene-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #viewer-control button { flex: none; }
+    #controls-help { max-width: calc(100vw - 32px - 176px); } /* leave room for the walk pad */
+    #open-splat:not([hidden]) { width: calc(100vw - 32px); }
 }
