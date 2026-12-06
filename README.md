@@ -99,7 +99,7 @@ The splats load from GitHub Pages, so Vercel only serves a few MB per visit.
 
 ## Team
 
-Nisan Shrestha, Prabigya Acharya, Pramish Aryal, Pranab Ratna Gubhaju.
+Er. Nisan Shrestha, Er. Prabigya Acharya, Er. Pramish Aryal, Er. Pranab Ratna Gubhaju.
 Supervised by Assoc. Prof. Dr. Jyoti Tandukar.
 
 ## References
